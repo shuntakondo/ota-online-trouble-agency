@@ -1,0 +1,59 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+:root {
+  color-scheme: dark;
+}
+
+html,
+body {
+  background-color: #0b0f1a;
+  color: #e4e7ec;
+}
+
+body {
+  font-feature-settings: "cv02", "cv03", "cv04";
+  -webkit-font-smoothing: antialiased;
+}
+
+/* Subtle custom scrollbar to match the dark theme. */
+::-webkit-scrollbar {
+  width: 10px;
+  height: 10px;
+}
+::-webkit-scrollbar-track {
+  background: transparent;
+}
+::-webkit-scrollbar-thumb {
+  background: #26304a;
+  border-radius: 9999px;
+  border: 2px solid #0b0f1a;
+}
+::-webkit-scrollbar-thumb:hover {
+  background: #33405f;
+}
+
+@layer components {
+  .panel {
+    @apply rounded-xl border border-line bg-ink-700 shadow-panel;
+  }
+  .pill {
+    @apply inline-flex items-center gap-1.5 rounded-full border px-2.5 py-0.5 text-xs font-medium;
+  }
+  .btn {
+    @apply inline-flex items-center justify-center gap-2 rounded-lg px-3.5 py-2 text-sm font-medium transition-colors disabled:cursor-not-allowed disabled:opacity-50;
+  }
+  .btn-primary {
+    @apply btn bg-brand text-ink-900 hover:bg-brand-glow;
+  }
+  .btn-ghost {
+    @apply btn border border-line bg-ink-600 text-zinc-200 hover:bg-ink-500;
+  }
+  .input {
+    @apply w-full rounded-lg border border-line bg-ink-800 px-3 py-2 text-sm text-zinc-100 placeholder:text-zinc-500 focus:border-brand-dim focus:outline-none focus:ring-1 focus:ring-brand-dim;
+  }
+  .label {
+    @apply mb-1.5 block text-xs font-medium uppercase tracking-wide text-zinc-400;
+  }
+}

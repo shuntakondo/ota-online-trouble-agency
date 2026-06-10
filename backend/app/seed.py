@@ -94,6 +94,81 @@ INCIDENTS = [
      0, 5, 6, None),
 ]
 
+# Stored AI-triage results (as if the copilot had already run), keyed by title.
+# These let the AI features render without a live API key in a fresh demo.
+AI_TRIAGE: Dict[str, dict] = {
+    "Intermittent 502 from API gateway": {
+        "severity": "SEV2",
+        "category": "Networking",
+        "summary": "Edge gateway is returning intermittent 502s, likely from upstream "
+        "connections being dropped during rolling restarts.",
+        "suggested_actions": [
+            "Enable connection draining on the gateway before pod termination.",
+            "Increase upstream keep-alive timeout above the load-balancer idle timeout.",
+            "Roll back the most recent gateway deploy if 502s started right after it.",
+        ],
+        "likely_root_causes": [
+            "Connection draining not configured for rolling restarts.",
+            "Keep-alive/idle timeout mismatch between LB and upstream.",
+        ],
+        "confidence": 0.78,
+    },
+    "Database CPU at 95% during peak traffic": {
+        "severity": "SEV2",
+        "category": "Database",
+        "summary": "Primary database CPU is saturated at peak due to full table scans on "
+        "the orders table; a missing composite index is the most likely cause.",
+        "suggested_actions": [
+            "Add a composite index on orders(status, created_at).",
+            "Confirm the new query plan uses the index via EXPLAIN ANALYZE.",
+            "Shift heavy read queries to a replica during peak.",
+        ],
+        "likely_root_causes": [
+            "Missing index causing sequential scans under load.",
+            "A recent query change removed an index-friendly predicate.",
+        ],
+        "confidence": 0.83,
+    },
+}
+
+# A stored postmortem draft for a resolved incident.
+POSTMORTEMS: Dict[str, str] = {
+    "Checkout API returning 500s for ~30% of requests": """## Summary
+For roughly 50 minutes, about 30% of checkout attempts failed with HTTP 500 after a
+deploy of the pricing service shipped a regression in currency handling.
+
+## Impact
+~30% of `POST /checkout` requests failed between 14:02 and 14:54 UTC. Estimated 1,200
+abandoned checkouts. No data loss or incorrect charges occurred.
+
+## Timeline
+- 14:02 — Pricing service v2.7.0 deployed.
+- 14:05 — Datadog error-rate monitor paged on-call (SEV1).
+- 14:09 — On-call acknowledged and opened the incident.
+- 14:30 — Root cause traced to a null currency code path.
+- 14:52 — Rollback to v2.6.4 completed.
+- 14:54 — Error rate returned to baseline; incident resolved.
+
+## Root Cause
+A refactor in the pricing service assumed every order carried a currency code. Orders
+created via a legacy mobile path omitted it, triggering an unhandled exception that
+surfaced as a 500 at the checkout API.
+
+## Resolution
+Rolled back the pricing service to the previous version. Error rate recovered within
+two minutes of the rollback completing.
+
+## Action Items
+- [ ] Add a contract test for orders missing a currency code.
+- [ ] Make the pricing service default to the account's currency when absent.
+- [ ] Add a canary stage that catches elevated 5xx before full rollout.
+
+## Lessons Learned
+The change was correct for the common case but unvalidated against a legacy input shape.
+A canary deploy with automated rollback would have contained the blast radius.
+""",
+}
+
 # Extra timeline comments keyed by incident title.
 COMMENTS: Dict[str, List[tuple]] = {
     "Database CPU at 95% during peak traffic": [
@@ -163,6 +238,30 @@ async def seed_if_empty(db: AsyncSession) -> None:
                 created_at=incident.created_at,
             )
         )
+        if title in AI_TRIAGE:
+            incident.ai_triage = AI_TRIAGE[title]
+            db.add(
+                TimelineEvent(
+                    incident_id=incident.id,
+                    kind=TimelineKind.AI_TRIAGE.value,
+                    author="OTA Copilot",
+                    body=f"AI triage: {incident.ai_triage['severity']} · "
+                    f"{incident.ai_triage['category']} — {incident.ai_triage['summary']}",
+                    meta=incident.ai_triage,
+                    created_at=incident.created_at + timedelta(minutes=2),
+                )
+            )
+        if title in POSTMORTEMS:
+            incident.postmortem = POSTMORTEMS[title]
+            db.add(
+                TimelineEvent(
+                    incident_id=incident.id,
+                    kind=TimelineKind.POSTMORTEM.value,
+                    author="OTA Copilot",
+                    body="AI generated a postmortem draft.",
+                    created_at=(incident.resolved_at or incident.created_at) + timedelta(minutes=5),
+                )
+            )
         for author, body in COMMENTS.get(title, []):
             db.add(
                 TimelineEvent(
