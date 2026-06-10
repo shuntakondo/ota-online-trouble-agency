@@ -11,6 +11,7 @@ export default function NewIncidentPage() {
   const router = useRouter();
   const [services, setServices] = useState<ServiceRead[]>([]);
   const [aiEnabled, setAiEnabled] = useState(false);
+  const [aiModel, setAiModel] = useState("");
 
   const [title, setTitle] = useState("");
   const [description, setDescription] = useState("");
@@ -28,7 +29,13 @@ export default function NewIncidentPage() {
   const [error, setError] = useState<string | null>(null);
 
   useEffect(() => {
-    api.aiStatus().then((s) => setAiEnabled(s.enabled)).catch(() => setAiEnabled(false));
+    api
+      .aiStatus()
+      .then((s) => {
+        setAiEnabled(s.enabled);
+        setAiModel(s.model);
+      })
+      .catch(() => setAiEnabled(false));
     api.listServices().then(setServices).catch(() => setServices([]));
   }, []);
 
@@ -162,7 +169,7 @@ export default function NewIncidentPage() {
             <div className="mb-3 flex items-center gap-2">
               <span className="h-2 w-2 rounded-full bg-brand" />
               <h3 className="text-sm font-semibold text-zinc-100">AI triage</h3>
-              <span className="font-mono text-[10px] text-zinc-500">claude-fable-5</span>
+              {aiModel && <span className="font-mono text-[10px] text-zinc-500">{aiModel}</span>}
             </div>
             {!triage ? (
               <p className="text-sm text-zinc-500">

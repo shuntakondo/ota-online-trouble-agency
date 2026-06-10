@@ -86,7 +86,7 @@ export function Sidebar() {
 
       <div className="mt-auto rounded-lg border border-line bg-ink-700 p-3 text-[11px] leading-relaxed text-zinc-400">
         <div className="mb-1 font-medium text-zinc-300">On-call: 24/7</div>
-        Incident desk powered by Claude Fable&nbsp;5 for triage &amp; postmortems.
+        AI-assisted triage &amp; postmortems — pluggable provider (local Ollama by default).
       </div>
     </aside>
   );

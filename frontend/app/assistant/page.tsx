@@ -14,7 +14,7 @@ const PRESETS = [
 
 export default function AssistantPage() {
   const [aiEnabled, setAiEnabled] = useState(false);
-  const [model, setModel] = useState("claude-fable-5");
+  const [model, setModel] = useState("");
 
   useEffect(() => {
     api
@@ -30,7 +30,7 @@ export default function AssistantPage() {
     <div>
       <PageHeader
         title="AI Copilot"
-        subtitle={`Incident-response assistant powered by ${model}.`}
+        subtitle={`Incident-response assistant${model ? ` powered by ${model}` : ""}.`}
       />
       <div className="mx-auto max-w-3xl p-6">
         {!aiEnabled && (
@@ -40,7 +40,7 @@ export default function AssistantPage() {
             The rest of the platform works without it.
           </div>
         )}
-        <ChatPanel aiEnabled={aiEnabled} presets={PRESETS} height="h-[30rem]" />
+        <ChatPanel aiEnabled={aiEnabled} presets={PRESETS} height="h-[30rem]" model={model} />
       </div>
     </div>
   );

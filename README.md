@@ -3,15 +3,17 @@
 **An incident-response operations platform with built-in AI.** OTA is a full-stack
 "mission control" for an online trouble agency — the desk that watches services,
 declares incidents, drives them to resolution against SLAs, and learns from them.
-It pairs a classic incident-management workflow with an AI copilot powered by
-**Claude Fable 5** for triage, real-time assistance, and blameless postmortems.
+It pairs a classic incident-management workflow with an AI copilot for triage,
+real-time assistance, and blameless postmortems — running on a **pluggable AI
+provider that defaults to a free, local LLM via [Ollama](https://ollama.com)**
+(no API key, $0) and switches to Groq / OpenRouter / Gemini or Claude with one env var.
 
 <p align="center">
   <img src="docs/screenshots/dashboard.png" alt="OTA operations dashboard" width="100%">
 </p>
 
 <p align="center">
-  <em>FastAPI · Next.js 14 · PostgreSQL · SQLAlchemy (async) · Claude Fable 5 · Tailwind CSS</em>
+  <em>FastAPI · Next.js 14 · PostgreSQL · SQLAlchemy (async) · Ollama (local LLM) · Tailwind CSS</em>
 </p>
 
 ---
@@ -24,7 +26,7 @@ It pairs a classic incident-management workflow with an AI copilot powered by
 - [Screenshots](#screenshots)
 - [Architecture](#architecture)
 - [Quickstart](#quickstart)
-- [AI features (Claude Fable 5)](#ai-features-claude-fable-5)
+- [AI features (free, local, pluggable)](#ai-features-free-local-pluggable)
 - [API reference](#api-reference)
 - [Data model](#data-model)
 - [Roadmap](#roadmap)
@@ -87,7 +89,8 @@ Legend: ✅ implemented · ⚙️ partial · (Roadmap) planned, see [Roadmap](#r
 - **Service catalog:** components with `operational / degraded / partial / major outage` status and open-incident counts.
 - **Similar-incident detection:** lightweight title/tag/service similarity to surface prior context (no external calls).
 
-### AI (Claude Fable 5)
+### AI (free & local by default)
+- **Pluggable provider** — defaults to a free local LLM via **Ollama** (no key, $0); switch to Groq / OpenRouter / Gemini (OpenAI-compatible) or Claude with one env var.
 - **AI triage** — structured severity, category, summary, suggested actions, and likely root causes.
 - **AI copilot** — a streaming assistant, optionally scoped to a single incident's context.
 - **AI postmortems** — a blameless Markdown postmortem drafted from the incident timeline.
@@ -128,10 +131,12 @@ Legend: ✅ implemented · ⚙️ partial · (Roadmap) planned, see [Roadmap](#r
                                                               │
                                             ┌─────────────────┴───────────────┐
                                             │                                 │
-                                   ┌────────▼────────┐               ┌────────▼────────┐
-                                   │  PostgreSQL      │               │  Anthropic API   │
-                                   │  (or SQLite)     │               │  Claude Fable 5  │
-                                   └─────────────────┘               └─────────────────┘
+                                   ┌────────▼────────┐               ┌────────▼─────────┐
+                                   │  PostgreSQL      │               │  AI provider     │
+                                   │  (or SQLite)     │               │  Ollama (local)  │
+                                   │                  │               │  · OpenAI-compat │
+                                   │                  │               │  · Anthropic     │
+                                   └─────────────────┘               └──────────────────┘
 ```
 
 - The frontend talks only to the backend over a small JSON API plus one
@@ -151,7 +156,7 @@ Legend: ✅ implemented · ⚙️ partial · (Roadmap) planned, see [Roadmap](#r
 cd backend
 python3 -m venv .venv && source .venv/bin/activate
 pip install -r requirements.txt
-cp .env.example .env          # optional: add ANTHROPIC_API_KEY to enable AI
+cp .env.example .env          # AI defaults to free local Ollama (see AI features)
 uvicorn app.main:app --reload --port 8000
 ```
 
@@ -172,35 +177,53 @@ Open `http://localhost:3000`.
 ### Option B — Docker (Postgres)
 
 ```bash
-# optionally: export ANTHROPIC_API_KEY=sk-ant-...
 docker compose up --build
 ```
 
 This starts **Postgres + backend + frontend**. Frontend on `:3000`, API on `:8000`.
+The backend reaches the host's Ollama for AI by default; or export a cloud provider
+(`AI_PROVIDER=openai OPENAI_BASE_URL=… OPENAI_API_KEY=…`) before `up`.
 
 > Helper targets are in the `Makefile`: `make install`, `make backend`, `make frontend`, `make up`.
 
 ---
 
-## AI features (Claude Fable 5)
+## AI features (free, local, pluggable)
 
-AI is **optional**. Set `ANTHROPIC_API_KEY` in `backend/.env` to enable it; without
-it, triage/copilot/postmortem endpoints return a clear `503` and the UI shows an
-"enable AI" hint while every other feature keeps working.
+AI runs out of the box with **no API key and no cost** using a local model via
+[Ollama](https://ollama.com). It's also **optional** — when the provider is
+unreachable the triage/copilot/postmortem endpoints return a clear `503` and the
+UI shows a hint, while every other feature keeps working.
 
-The model is configurable via `ANTHROPIC_MODEL` (default `claude-fable-5`). All AI
-code lives in [`backend/app/ai.py`](backend/app/ai.py):
+### Providers — choose with `AI_PROVIDER`
+
+| `AI_PROVIDER` | Cost | Setup |
+| --- | --- | --- |
+| `ollama` (default) | **Free, local** | `ollama pull llama3.2 && ollama serve` — no key |
+| `openai` | Free tiers available | `OPENAI_BASE_URL` + `OPENAI_API_KEY` + `OPENAI_MODEL` (Groq, OpenRouter, Gemini, …) |
+| `anthropic` | Paid | `ANTHROPIC_API_KEY` + `ANTHROPIC_MODEL` |
+
+### Run it free in 30 seconds (Ollama)
+
+```bash
+# install Ollama from https://ollama.com, then:
+ollama pull llama3.2          # ~2 GB
+# the backend defaults to AI_PROVIDER=ollama — just start it. Done. $0.
+```
+
+All AI code lives in [`backend/app/ai.py`](backend/app/ai.py).
 
 | Feature | Technique | Endpoint |
 | --- | --- | --- |
-| **Triage** | Structured outputs (`output_config.format` JSON schema) → validated severity/category/actions | `POST /api/ai/triage`, `POST /api/incidents/{id}/triage` |
+| **Triage** | JSON-constrained output → validated severity/category/actions | `POST /api/ai/triage`, `POST /api/incidents/{id}/triage` |
 | **Copilot** | Streaming (SSE) with a system prompt + optional per-incident context | `POST /api/ai/chat` |
-| **Postmortem** | Streamed long-form generation with adaptive thinking, rendered as Markdown | `POST /api/incidents/{id}/postmortem` |
+| **Postmortem** | Long-form generation rendered as Markdown | `POST /api/incidents/{id}/postmortem` |
 
 Design choices worth noting:
-- **Structured outputs** make triage safe to consume programmatically — no fragile prompt-parsing.
-- **Grounding:** the copilot is given the incident reference, status, impact, and recent timeline so answers are specific, not generic.
-- **Isolation:** the key stays server-side; the browser only ever sees the streamed text.
+- **One abstraction, many providers** — Ollama and every free OpenAI-compatible API share a single code path; Claude is supported too.
+- **JSON-constrained triage** is safe to consume programmatically — no fragile prompt-parsing.
+- **Grounding:** the copilot gets the incident reference, status, impact, and recent timeline so answers are specific, not generic.
+- **Isolation:** any API key stays server-side; the browser only ever sees the streamed text.
 
 ---
 
@@ -273,7 +296,7 @@ ota-online-trouble-agency/
 │   │   ├── schemas.py       # Pydantic v2 request/response models
 │   │   ├── crud.py          # business logic, transitions, metrics
 │   │   ├── sla.py           # SLA targets + breach math
-│   │   ├── ai.py            # Claude Fable 5: triage / copilot / postmortem
+│   │   ├── ai.py            # pluggable AI: triage / copilot / postmortem
 │   │   ├── seed.py          # deterministic demo data
 │   │   └── routers/         # incidents, services, stats, ai
 │   ├── requirements.txt

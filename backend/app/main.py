@@ -59,7 +59,8 @@ async def health():
         "service": settings.app_name,
         "version": settings.app_version,
         "ai_enabled": settings.ai_enabled,
-        "model": settings.anthropic_model,
+        "ai_provider": settings.ai_provider,
+        "model": settings.ai_model,
     }
 
 

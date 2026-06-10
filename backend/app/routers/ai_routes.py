@@ -20,7 +20,11 @@ settings = get_settings()
 
 @router.get("/status")
 async def ai_status():
-    return {"enabled": settings.ai_enabled, "model": settings.anthropic_model}
+    return {
+        "enabled": settings.ai_enabled,
+        "provider": settings.ai_provider,
+        "model": settings.ai_model,
+    }
 
 
 @router.post("/triage", response_model=TriageResult)

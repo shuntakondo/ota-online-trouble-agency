@@ -20,9 +20,26 @@ class Settings(BaseSettings):
     # swap for Postgres in production via DATABASE_URL.
     database_url: str = "sqlite+aiosqlite:///./ota.db"
 
-    # Anthropic / Claude. Optional — AI features degrade gracefully when absent.
+    # ----- AI provider (pluggable) -----------------------------------------
+    # "ollama"    -> free, local, no API key (default). Runs on your machine.
+    # "openai"    -> any OpenAI-compatible API (Groq / OpenRouter / Gemini / Together / ...).
+    # "anthropic" -> Claude via the Anthropic SDK.
+    ai_provider: str = "ollama"
+
+    # Ollama (local, OpenAI-compatible endpoint).
+    ollama_base_url: str = "http://localhost:11434/v1"
+    ollama_model: str = "llama3.2"
+
+    # OpenAI-compatible provider (free tiers: Groq, OpenRouter, Gemini, ...).
+    # Example (Groq):    OPENAI_BASE_URL=https://api.groq.com/openai/v1
+    #                    OPENAI_MODEL=llama-3.3-70b-versatile
+    openai_base_url: Optional[str] = None
+    openai_api_key: Optional[str] = None
+    openai_model: str = "gpt-4o-mini"
+
+    # Anthropic / Claude (optional).
     anthropic_api_key: Optional[str] = None
-    anthropic_model: str = "claude-fable-5"
+    anthropic_model: str = "claude-opus-4-8"
 
     # Comma-separated CORS origins.
     cors_origins: str = "http://localhost:3000,http://127.0.0.1:3000"
@@ -35,7 +52,23 @@ class Settings(BaseSettings):
 
     @property
     def ai_enabled(self) -> bool:
-        return bool(self.anthropic_api_key)
+        if self.ai_provider == "ollama":
+            return True  # local, no key required (server assumed running)
+        if self.ai_provider == "openai":
+            return bool(self.openai_api_key)
+        if self.ai_provider == "anthropic":
+            return bool(self.anthropic_api_key)
+        return False
+
+    @property
+    def ai_model(self) -> str:
+        if self.ai_provider == "ollama":
+            return self.ollama_model
+        if self.ai_provider == "openai":
+            return self.openai_model
+        if self.ai_provider == "anthropic":
+            return self.anthropic_model
+        return "unknown"
 
 
 @lru_cache

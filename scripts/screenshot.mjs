@@ -14,7 +14,6 @@ const shots = [
   { path: "/incidents/5", file: "incident-detail.png", wait: "text=Timeline" },
   { path: "/incidents/1", file: "postmortem.png", wait: "text=Postmortem" },
   { path: "/new", file: "declare.png", wait: "text=Declare incident" },
-  { path: "/assistant", file: "copilot.png", wait: "text=OTA Copilot" },
 ];
 
 const browser = await chromium.launch();
@@ -36,6 +35,28 @@ for (const s of shots) {
   await page.screenshot({ path: join(OUT, s.file), fullPage: true });
   console.log("saved", s.file);
 }
+
+// Copilot — capture a real, live, locally-generated answer.
+await page.goto(BASE + "/assistant", { waitUntil: "networkidle", timeout: 30000 });
+await page.waitForSelector("text=OTA Copilot", { timeout: 8000 });
+const input = page.locator('input[placeholder="Message the copilot…"]');
+await input.fill("In 3 short bullet points, how should I triage a sudden spike in 5xx errors?");
+await page.locator('button:has-text("Send")').click();
+try {
+  await page.waitForFunction(
+    () => {
+      const els = document.querySelectorAll(".bg-ink-600");
+      const last = els[els.length - 1];
+      return !!last && (last.textContent || "").trim().length > 80;
+    },
+    { timeout: 45000 },
+  );
+} catch {
+  console.warn("  (copilot response did not fully stream in time, capturing anyway)");
+}
+await page.waitForTimeout(1500);
+await page.screenshot({ path: join(OUT, "copilot.png"), fullPage: true });
+console.log("saved copilot.png (live)");
 
 await browser.close();
 console.log("done");

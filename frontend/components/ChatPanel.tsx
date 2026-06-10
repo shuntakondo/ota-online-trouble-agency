@@ -13,11 +13,13 @@ export function ChatPanel({
   aiEnabled,
   presets = [],
   height = "h-[28rem]",
+  model,
 }: {
   incidentId?: number;
   aiEnabled: boolean;
   presets?: string[];
   height?: string;
+  model?: string;
 }) {
   const [messages, setMessages] = useState<Msg[]>([]);
   const [input, setInput] = useState("");
@@ -96,7 +98,7 @@ export function ChatPanel({
         <div className="flex items-center gap-2">
           <span className="h-2 w-2 rounded-full bg-brand" />
           <span className="text-sm font-semibold text-zinc-100">OTA Copilot</span>
-          <span className="font-mono text-[10px] text-zinc-500">claude-fable-5</span>
+          {model && <span className="font-mono text-[10px] text-zinc-500">{model}</span>}
         </div>
         {incidentId && (
           <span className="text-[11px] text-zinc-500">scoped to INC-{String(incidentId).padStart(4, "0")}</span>

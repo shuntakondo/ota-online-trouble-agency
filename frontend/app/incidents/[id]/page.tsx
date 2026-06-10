@@ -21,6 +21,7 @@ export default function IncidentDetailPage() {
 
   const [incident, setIncident] = useState<IncidentDetail | null>(null);
   const [aiEnabled, setAiEnabled] = useState(false);
+  const [aiModel, setAiModel] = useState("");
   const [error, setError] = useState<string | null>(null);
   const [comment, setComment] = useState("");
   const [busy, setBusy] = useState(false);
@@ -32,7 +33,13 @@ export default function IncidentDetailPage() {
 
   useEffect(() => {
     refresh();
-    api.aiStatus().then((s) => setAiEnabled(s.enabled)).catch(() => setAiEnabled(false));
+    api
+      .aiStatus()
+      .then((s) => {
+        setAiEnabled(s.enabled);
+        setAiModel(s.model);
+      })
+      .catch(() => setAiEnabled(false));
   }, [refresh]);
 
   async function patch(payload: Record<string, unknown>) {
@@ -143,7 +150,7 @@ export default function IncidentDetailPage() {
               <div className="flex items-center gap-2">
                 <span className="h-2 w-2 rounded-full bg-brand" />
                 <h3 className="text-sm font-semibold text-zinc-100">AI triage</h3>
-                <span className="font-mono text-[10px] text-zinc-500">claude-fable-5</span>
+                {aiModel && <span className="font-mono text-[10px] text-zinc-500">{aiModel}</span>}
               </div>
               <button onClick={runTriage} disabled={!aiEnabled || busy} className="btn-ghost px-2.5 py-1 text-xs">
                 {triage ? "Re-run" : "Run triage"}
@@ -304,6 +311,7 @@ export default function IncidentDetailPage() {
             incidentId={incident.id}
             aiEnabled={aiEnabled}
             height="h-72"
+            model={aiModel}
             presets={["Suggest next steps", "Draft a status-page update"]}
           />
         </div>
