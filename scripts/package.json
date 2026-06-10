@@ -1,0 +1,10 @@
+{
+  "name": "ota-scripts",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "description": "Tooling scripts (Playwright screenshots) for OTA.",
+  "dependencies": {
+    "playwright": "1.47.2"
+  }
+}
